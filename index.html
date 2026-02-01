@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Coolify - Mes Applications</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #000;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+        
+        .dashboard-container {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(2px);
+        }
+        
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        .neon-text {
+            text-shadow: 
+                0 0 10px rgba(0, 255, 255, 0.8),
+                0 0 20px rgba(0, 255, 255, 0.5),
+                0 0 30px rgba(0, 255, 255, 0.3);
+        }
+        
+        .neon-border {
+            box-shadow: 
+                0 0 10px rgba(0, 255, 255, 0.5),
+                inset 0 0 10px rgba(0, 255, 255, 0.1);
+        }
+        
+        .app-card {
+            background: rgba(10, 15, 30, 0.7);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+        
+        .app-card:hover {
+            border-color: rgba(0, 255, 255, 0.8);
+            box-shadow: 
+                0 0 20px rgba(0, 255, 255, 0.4),
+                inset 0 0 20px rgba(0, 255, 255, 0.05);
+            transform: translateY(-3px);
+        }
+        
+        .app-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(0, 255, 255, 0.1),
+                transparent
+            );
+            transition: left 0.5s ease;
+        }
+        
+        .app-card:hover::before {
+            left: 100%;
+        }
+        
+        .status-dot {
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 5px currentColor; }
+            50% { opacity: 0.6; box-shadow: 0 0 15px currentColor; }
+        }
+        
+        .grid-pattern {
+            background-image: 
+                linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+        
+        .corner-accent {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(0, 255, 255, 0.5);
+        }
+        
+        .corner-accent.tl { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+        .corner-accent.tr { top: -1px; right: -1px; border-left: none; border-bottom: none; }
+        .corner-accent.bl { bottom: -1px; left: -1px; border-right: none; border-top: none; }
+        .corner-accent.br { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+
+        .scan-line {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: rgba(0, 255, 255, 0.3);
+            animation: scan 8s linear infinite;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        @keyframes scan {
+            0% { transform: translateY(-100vh); }
+            100% { transform: translateY(100vh); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Canvas Three.js -->
+    <div id="canvas-container"></div>
+    
+    <!-- Ligne de scan -->
+    <div class="scan-line"></div>
+    
+    <!-- Dashboard -->
+    <div class="dashboard-container grid-pattern">
+        <!-- Header -->
+        <header class="relative px-8 py-6 border-b border-cyan-500/30">
+            <div class="flex items-center justify-between max-w-7xl mx-auto">
+                <div class="flex items-center gap-4">
+                    <div class="relative">
+                        <div class="w-12 h-12 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center neon-border">
+                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                        </div>
+                        <div class="absolute -inset-1 rounded-full bg-cyan-500/20 blur-lg animate-pulse"></div>
+                    </div>
+                    <div>
+                        <h1 class="font-orbitron text-3xl font-bold neon-text bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-500 bg-clip-text text-transparent">
+                            Dashboard Coolify
+                        </h1>
+                        <p class="text-cyan-300/70 text-sm tracking-widest uppercase">Mes Applications</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right">
+                        <p class="text-cyan-400/80 text-xs uppercase tracking-widest">Statut Système</p>
+                        <div class="flex items-center gap-2">
+                            <span class="status-dot w-2 h-2 rounded-full bg-green-400"></span>
+                            <span class="text-green-400 text-sm font-medium">Opérationnel</span>
+                        </div>
+                    </div>
+                    <div class="text-right border-l border-cyan-500/30 pl-4">
+                        <p class="text-cyan-400/80 text-xs uppercase tracking-widest">Heure</p>
+                        <p id="clock" class="text-cyan-300 font-orbitron text-lg"></p>
+                    </div>
+                </div>
+            </div>
+            <!-- Accents coins -->
+            <div class="corner-accent tl"></div>
+            <div class="corner-accent tr"></div>
+        </header>
+        
+        <!-- Main Content -->
+        <main class="max-w-7xl mx-auto px-8 py-8">
+            <!-- Stats Overview -->
+            <section class="mb-10">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="app-card rounded-lg p-4 relative overflow-hidden">
+                        <p class="text-cyan-400/60 text-xs uppercase tracking-wider">Applications Totales</p>
+                        <p class="font-orbitron text-3xl font-bold text-cyan-300 mt-1">6</p>
+                        <div class="absolute top-2 right-2 text-cyan-500/20">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="app-card rounded-lg p-4 relative overflow-hidden">
+                        <p class="text-green-400/60 text-xs uppercase tracking-wider">En Ligne</p>
+                        <p class="font-orbitron text-3xl font-bold text-green-300 mt-1">5</p>
+                        <div class="absolute top-2 right-2 text-green-500/20">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="app-card rounded-lg p-4 relative overflow-hidden">
+                        <p class="text-yellow-400/60 text-xs uppercase tracking-wider">En Maintenance</p>
+                        <p class="font-orbitron text-3xl font-bold text-yellow-300 mt-1">1</p>
+                        <div class="absolute top-2 right-2 text-yellow-500/20">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="app-card rounded-lg p-4 relative overflow-hidden">
+                        <p class="text-purple-400/60 text-xs uppercase tracking-wider">Ressources</p>
+                        <p class="font-orbitron text-3xl font-bold text-purple-300 mt-1">42%</p>
+                        <div class="absolute top-2 right-2 text-purple-500/20">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Applications Section -->
+            <section>
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="font-orbitron text-xl text-cyan-300 flex items-center gap-3">
+                        <span class="w-8 h-px bg-cyan-500/50"></span>
+                        Applications Déployées
+                        <span class="w-8 h-px bg-cyan-500/50"></span>
+                    </h2>
+                    <button class="px-4 py-2 bg-cyan-500/20 border border-cyan-500/50 rounded text-cyan-300 text-sm hover:bg-cyan-500/30 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        Nouvelle App
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="apps-grid">
+                    <!-- Les cartes d'applications seront générées par JavaScript -->
+                </div>
+            </section>
+        </main>
+        
+        <!-- Footer -->
+        <footer class="mt-16 border-t border-cyan-500/30 px-8 py-6">
+            <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+                <p class="text-cyan-500/50 text-sm">
+                    © 2026 Dashboard Coolify • Propulsé par Three.js
+                </p>
+                <div class="flex items-center gap-6">
+                    <a href="#" class="text-cyan-400/60 hover:text-cyan-300 text-sm transition-colors">Documentation</a>
+                    <a href="#" class="text-cyan-400/60 hover:text-cyan-300 text-sm transition-colors">Support</a>
+                    <a href="#" class="text-cyan-400/60 hover:text-cyan-300 text-sm transition-colors">Paramètres</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+    
+    <script>
+        // === THREE.JS SCÈNE SPATIALE ===
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000510, 0.0005);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+        camera.position.z = 500;
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+        
+        // === ÉTOILES ===
+        function createStars() {
+            const starsGeometry = new THREE.BufferGeometry();
+            const starsCount = 8000;
+            const positions = new Float32Array(starsCount * 3);
+            const colors = new Float32Array(starsCount * 3);
+            
+            for (let i = 0; i < starsCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 2000;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 2000;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 2000;
+                
+                // Couleurs variées pour les étoiles
+                const colorChoice = Math.random();
+                if (colorChoice < 0.7) {
+                    // Blanc/bleu
+                    colors[i * 3] = 0.8 + Math.random() * 0.2;
+                    colors[i * 3 + 1] = 0.9 + Math.random() * 0.1;
+                    colors[i * 3 + 2] = 1;
+                } else if (colorChoice < 0.9) {
+                    // Cyan
+                    colors[i * 3] = 0;
+                    colors[i * 3 + 1] = 0.8 + Math.random() * 0.2;
+                    colors[i * 3 + 2] = 1;
+                } else {
+                    // Violet
+                    colors[i * 3] = 0.8;
+                    colors[i * 3 + 1] = 0.2;
+                    colors[i * 3 + 2] = 1;
+                }
+            }
+            
+            starsGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            starsGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            
+            const starsMaterial = new THREE.PointsMaterial({
+                size: 2,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8,
+                sizeAttenuation: true
+            });
+            
+            return new THREE.Points(starsGeometry, starsMaterial);
+        }
+        
+        const stars = createStars();
+        scene.add(stars);
+        
+        // === PLANÈTES ===
+        function createPlanet(radius, color, emissive, position, ring = false) {
+            const geometry = new THREE.SphereGeometry(radius, 64, 64);
+            
+            // Texture procédurale
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            // Dégradé de base
+            const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+            gradient.addColorStop(0, color);
+            gradient.addColorStop(0.5, emissive);
+            gradient.addColorStop(1, '#000000');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 512, 512);
+            
+            // Bruit pour texture
+            for (let i = 0; i < 5000; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const alpha = Math.random() * 0.3;
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.fillRect(x, y, 2, 2);
+            }
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            
+            const material = new THREE.MeshPhongMaterial({
+                map: texture,
+                emissive: emissive,
+                emissiveIntensity: 0.3,
+                shininess: 30,
+                transparent: true,
+                opacity: 0.95
+            });
+            
+            const planet = new THREE.Mesh(geometry, material);
+            planet.position.set(...position);
+            
+            // Lueur atmosphérique
+            const glowGeometry = new THREE.SphereGeometry(radius * 1.2, 32, 32);
+            const glowMaterial = new THREE.MeshBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.15,
+                side: THREE.BackSide
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            planet.add(glow);
+            
+            // Anneaux pour certaines planètes
+            if (ring) {
+                const ringGeometry = new THREE.RingGeometry(radius * 1.5, radius * 2.2, 64);
+                const ringMaterial = new THREE.MeshBasicMaterial({
+                    color: color,
+                    transparent: true,
+                    opacity: 0.4,
+                    side: THREE.DoubleSide
+                });
+                const ringMesh = new THREE.Mesh(ringGeometry, ringMaterial);
+                ringMesh.rotation.x = Math.PI / 2.5;
+                planet.add(ringMesh);
+            }
+            
+            return planet;
+        }
+        
+        // Planète principale - Bleu cyan
+        const planet1 = createPlanet(60, '#00d4ff', '#0066cc', [-300, 50, -200], true);
+        scene.add(planet1);
+        
+        // Planète secondaire - Violet
+        const planet2 = createPlanet(35, '#a855f7', '#6b21a8', [350, -80, -300]);
+        scene.add(planet2);
+        
+        // Planète tertiaire - Rose
+        const planet3 = createPlanet(25, '#ec4899', '#be185d', [200, 150, -400]);
+        scene.add(planet3);
+        
+        // === NÉBULEUSES (PARTICULES) ===
+        function createNebula(color, count, spread, position) {
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+            const sizes = new Float32Array(count);
+            
+            const colorObj = new THREE.Color(color);
+            
+            for (let i = 0; i < count; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const r = Math.random() * spread;
+                
+                positions[i * 3] = position[0] + r * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = position[1] + r * Math.sin(phi) * Math.sin(theta);
+                positions[i * 3 + 2] = position[2] + r * Math.cos(phi);
+                
+                colors[i * 3] = colorObj.r + (Math.random() - 0.5) * 0.3;
+                colors[i * 3 + 1] = colorObj.g + (Math.random() - 0.5) * 0.3;
+                colors[i * 3 + 2] = colorObj.b + (Math.random() - 0.5) * 0.3;
+                
+                sizes[i] = Math.random() * 3 + 1;
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            
+            const material = new THREE.PointsMaterial({
+                size: 2,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending,
+                sizeAttenuation: true
+            });
+            
+            return new THREE.Points(geometry, material);
+        }
+        
+        const nebula1 = createNebula('#00ffff', 2000, 150, [-300, 50, -200]);
+        scene.add(nebula1);
+        
+        const nebula2 = createNebula('#ff00ff', 1500, 100, [350, -80, -300]);
+        scene.add(nebula2);
+        
+        const nebula3 = createNebula('#4488ff', 1000, 80, [200, 150, -400]);
+        scene.add(nebula3);
+        
+        // === ÉCLAIRAGE ===
+        const ambientLight = new THREE.AmbientLight(0x111122, 0.5);
+        scene.add(ambientLight);
+        
+        const pointLight1 = new THREE.PointLight(0x00ffff, 1, 1000);
+        pointLight1.position.set(-200, 100, 100);
+        scene.add(pointLight1);
+        
+        const pointLight2 = new THREE.PointLight(0xff00ff, 0.8, 1000);
+        pointLight2.position.set(300, -50, 100);
+        scene.add(pointLight2);
+        
+        const pointLight3 = new THREE.PointLight(0x4488ff, 0.6, 1000);
+        pointLight3.position.set(0, 200, 200);
+        scene.add(pointLight3);
+        
+        // === LIGNES DE GRILLE CYBERPUNK ===
+        function createGrid() {
+            const geometry = new THREE.BufferGeometry();
+            const positions = [];
+            const colors = [];
+            
+            for (let i = -10; i <= 10; i++) {
+                // Lignes horizontales
+                positions.push(i * 50, -300, 0, i * 50, -300, -1000);
+                // Lignes verticales
+                positions.push(-500, -300, i * 50, 500, -300, i * 50);
+                
+                for (let j = 0; j < 4; j++) {
+                    colors.push(0, 0.8, 1, 0, 0.8, 1);
+                }
+            }
+            
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            
+            const material = new THREE.LineBasicMaterial({
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.3
+            });
+            
+            return new THREE.LineSegments(geometry, material);
+        }
+        
+        const grid = createGrid();
+        scene.add(grid);
+        
+        // === ANIMATION ===
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetX = 0;
+        let targetY = 0;
+        
+        document.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX - window.innerWidth / 2) * 0.5;
+            mouseY = (e.clientY - window.innerHeight / 2) * 0.5;
+        });
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Rotation des planètes
+            planet1.rotation.y += 0.002;
+            planet2.rotation.y += 0.003;
+            planet3.rotation.y += 0.004;
+            
+            // Rotation des nébuleuses
+            nebula1.rotation.y += 0.0005;
+            nebula2.rotation.y -= 0.0003;
+            nebula3.rotation.y += 0.0004;
+            
+            // Rotation des étoiles
+            stars.rotation.y += 0.0001;
+            
+            // Mouvement de caméra parallax
+            targetX += (mouseX - targetX) * 0.02;
+            targetY += (mouseY - targetY) * 0.02;
+            
+            camera.position.x += (targetX * 0.3 - camera.position.x) * 0.05;
+            camera.position.y += (-targetY * 0.3 - camera.position.y) * 0.05;
+            camera.lookAt(scene.position);
+            
+            renderer.render(scene, camera);
+        }
+        
+        animate();
+        
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // === HORLOGE ===
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.toLocaleTimeString('fr-FR', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+        
+        // === DONNÉES DES APPLICATIONS ===
+        const apps = [
+            {
+                name: 'Portfolio',
+                url: 'https://portfolio.monserveur.fr',
+                status: 'online',
+                description: 'Site personnel et portfolio',
+                icon: 'M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'
+            },
+            {
+                name: 'API Backend',
+                url: 'https://api.monserveur.fr',
+                status: 'online',
+                description: 'API REST GraphQL',
+                icon: 'M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'
+            },
+            {
+                name: 'Dashboard Admin',
+                url: 'https://admin.monserveur.fr',
+                status: 'maintenance',
+                description: 'Panel administration',
+                icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z'
+            },
+            {
+                name: 'Blog',
+                url: 'https://blog.monserveur.fr',
+                status: 'online',
+                description: 'Blog technique et articles',
+                icon: 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z'
+            },
+            {
+                name: 'Wiki Interne',
+                url: 'https://wiki.monserveur.fr',
+                status: 'online',
+                description: 'Documentation interne',
+                icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'
+            },
+            {
+                name: 'Monitoring',
+                url: 'https://monitor.monserveur.fr',
+                status: 'online',
+                description: 'Grafana & Prometheus',
+                icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'
+            }
+        ];
+        
+        // === GÉNÉRATION DES CARTES D'APPLICATIONS ===
+        const appsGrid = document.getElementById('apps-grid');
+        
+        apps.forEach((app, index) => {
+            const statusColors = {
+                online: { bg: 'bg-green-400', text: 'text-green-400', label: 'En ligne' },
+                maintenance: { bg: 'bg-yellow-400', text: 'text-yellow-400', label: 'Maintenance' },
+                offline: { bg: 'bg-red-400', text: 'text-red-400', label: 'Hors ligne' }
+            };
+            
+            const status = statusColors[app.status];
+            
+            const card = document.createElement('div');
+            card.className = 'app-card rounded-lg p-5 relative overflow-hidden group cursor-pointer';
+            card.innerHTML = `
+                <div class="corner-accent tl"></div>
+                <div class="corner-accent tr"></div>
+                <div class="corner-accent bl"></div>
+                <div class="corner-accent br"></div>
+                
+                <div class="flex items-start justify-between mb-4">
+                    <div class="w-12 h-12 rounded-lg bg-gradient-to-br from-cyan-500/20 to-blue-600/20 flex items-center justify-center border border-cyan-500/30 group-hover:border-cyan-400/60 transition-colors">
+                        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="${app.icon}"/>
+                        </svg>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="status-dot w-2 h-2 rounded-full ${status.bg}"></span>
+                        <span class="${status.text} text-xs font-medium">${status.label}</span>
+                    </div>
+                </div>
+                
+                <h3 class="font-orbitron text-lg font-semibold text-white mb-1 group-hover:text-cyan-300 transition-colors">${app.name}</h3>
+                <p class="text-cyan-200/50 text-sm mb-3">${app.description}</p>
+                
+                <div class="flex items-center justify-between pt-3 border-t border-cyan-500/20">
+                    <code class="text-cyan-400/70 text-xs font-mono truncate max-w-[180px]">${app.url}</code>
+                    <a href="${app.url}" target="_blank" class="text-cyan-400 hover:text-cyan-300 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                        </svg>
+                    </a>
+                </div>
+            `;
+            
+            appsGrid.appendChild(card);
+        });
+    </script>
+</body>
+</html>
